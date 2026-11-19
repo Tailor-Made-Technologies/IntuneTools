@@ -20,8 +20,8 @@
 #----------------------------------------------------------[Parameters]----------------------------------------------------------
 
   $logName = "Update-Browser_GoogleChrome"
-  
-#-----------------------------------------------------------[Functions]------------------------------------------------------------
+
+#-----------------------------------------------------------[Functions]----------------------------------------------------------
 
 function Write-LogEntry {
   param (
@@ -85,39 +85,9 @@ if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdent
 # Download Latest Installer
 #-----------------------------------------------------------
 
-$installerUrl = "https://dl.google.com/chrome/install/latest/chrome_installer.exe"
-$installerPath = "$env:TEMP\chrome_installer.exe"
-
 Write-LogEntry -Value "Downloading latest Google Chrome installer..."
-
-if ($installerUrl -match '\.msi($|\?)') {
-
-    $installerPath = Join-Path $env:TEMP "msedge_installer.msi"
-
-    $wc = [System.Net.WebClient]::new()
-    $wc.DownloadFile($installerUrl, $installerPath)
-    $wc.Dispose()
-
-    $process = Start-Process `
-        -FilePath "msiexec.exe" `
-        -ArgumentList "/i `"$installerPath`" /qn /norestart" `
-        -Wait `
-        -PassThru
-}
-else {
-
-    $installerPath = Join-Path $env:TEMP "msedge_installer.exe"
-
-    $wc = [System.Net.WebClient]::new()
-    $wc.DownloadFile($installerUrl, $installerPath)
-    $wc.Dispose()
-
-    $process = Start-Process `
-        -FilePath $installerPath `
-        -ArgumentList "/silent /install" `
-        -Wait `
-        -PassThru
-}
+$installerUrl = "https://dl.google.com/chrome/install/latest/chrome_installer.exe"
+$installerPath = Join-Path $env:TEMP "chrome_installer.exe"
 
 try {
   # Download the installer using WebClient

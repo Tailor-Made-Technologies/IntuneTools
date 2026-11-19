@@ -137,32 +137,9 @@ Write-LogEntry -Value "($procArch) Obtained installer URL: $installerUrl"
 Write-LogEntry -Value "Downloading latest Microsoft Edge installer..."
 
 if ($installerUrl -match '\.msi($|\?)') {
-
     $installerPath = Join-Path $env:TEMP "msedge_installer.msi"
-
-    $wc = [System.Net.WebClient]::new()
-    $wc.DownloadFile($installerUrl, $installerPath)
-    $wc.Dispose()
-
-    $process = Start-Process `
-        -FilePath "msiexec.exe" `
-        -ArgumentList "/i `"$installerPath`" /qn /norestart" `
-        -Wait `
-        -PassThru
-}
-else {
-
+} else {
     $installerPath = Join-Path $env:TEMP "msedge_installer.exe"
-
-    $wc = [System.Net.WebClient]::new()
-    $wc.DownloadFile($installerUrl, $installerPath)
-    $wc.Dispose()
-
-    $process = Start-Process `
-        -FilePath $installerPath `
-        -ArgumentList "/silent /install" `
-        -Wait `
-        -PassThru
 }
 
 try {
