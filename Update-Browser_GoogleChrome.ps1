@@ -8,11 +8,13 @@
 .OUTPUTS
   Log file containing the results of the script execution based on the specified log directory and name in variables $logDir and $logName.
 .NOTES
-  Version:        1.0
+  Version:        1.1
   Author:         Lewis Humphries
   Creation Date:  07/10/2026
+  Updated Date:   19/11/2026
   Purpose/Change:
-    1.0 - Initial script to Install/update Google Chrome system-wide.
+    1.0 - Initial script to Install/update Google Chrome system-wide
+    1.1 - Changed download method to WebClient for better speed, reliability and error handling
 #>
 
 #----------------------------------------------------------[Parameters]----------------------------------------------------------
@@ -67,10 +69,15 @@ Write-LogEntry -Stamp -Value "Starting Google Chrome Update Script"
 Write-LogEntry -Value "##################################"
 Write-LogEntry -Value "Script started at $(Get-Date -Format 'HH:mm:ss') on $(Get-Date -Format 'MM-dd-yyyy')"
 Write-LogEntry -Value "Hostname: $($env:COMPUTERNAME)"
-
 $scriptStartTime = Get-Date
 
 Write-LogEntry -Value "Processor Architecture: $env:PROCESSOR_ARCHITECTURE"
+
+# Check if the script is running with administrative privileges
+if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole] "Administrator")) {
+    Write-Host "This script must be run as Administrator."
+    exit
+}
 
 #-----------------------------------------------------------
 # Download Latest Installer
@@ -81,12 +88,40 @@ $installerPath = "$env:TEMP\chrome_installer.exe"
 
 Write-LogEntry -Value "Downloading latest Google Chrome installer..."
 
+if ($installerUrl -match '\.msi($|\?)') {
+
+    $installerPath = Join-Path $env:TEMP "msedge_installer.msi"
+
+    $wc = [System.Net.WebClient]::new()
+    $wc.DownloadFile($installerUrl, $installerPath)
+    $wc.Dispose()
+
+    $process = Start-Process `
+        -FilePath "msiexec.exe" `
+        -ArgumentList "/i `"$installerPath`" /qn /norestart" `
+        -Wait `
+        -PassThru
+}
+else {
+
+    $installerPath = Join-Path $env:TEMP "msedge_installer.exe"
+
+    $wc = [System.Net.WebClient]::new()
+    $wc.DownloadFile($installerUrl, $installerPath)
+    $wc.Dispose()
+
+    $process = Start-Process `
+        -FilePath $installerPath `
+        -ArgumentList "/silent /install" `
+        -Wait `
+        -PassThru
+}
+
 try {
-  Invoke-WebRequest `
-    -Uri $installerUrl `
-    -OutFile $installerPath `
-    -UseBasicParsing `
-    -ErrorAction Stop
+  # Download the installer using WebClient
+  $wc = New-Object System.Net.WebClient
+  $wc.DownloadFile($installerUrl, $installerPath)
+  $wc.Dispose()
 
   Write-LogEntry -Value "Chrome installer downloaded successfully to $installerPath"
 } Catch {
@@ -170,7 +205,6 @@ if (Get-Process chrome -ErrorAction SilentlyContinue) {
 # Cleanup
 #-----------------------------------------------------------
 
-# Remove the installer file after installation
 if (Test-Path $installerPath) {
     Remove-Item $installerPath -Force -ErrorAction SilentlyContinue
     Write-LogEntry -Value "Installer file removed from $installerPath"
