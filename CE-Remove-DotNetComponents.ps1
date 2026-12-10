@@ -13,25 +13,32 @@
 .OUTPUTS
   Log file containing the results of the script execution based on the specified log directory and name in variables $logDir and $logName.
 .NOTES
-  Version:        1.0
+  Version:        1.1
   Author:         Lewis Humphries
   Creation Date:  23/11/2026
+  Change Log:
+    1.0 - Init Commit
+    1.1 - Updated .NET List variable $dotNetList
+          Updated logic for better detection of uninstall cmds
 #>
 
 #----------------------------------------------------------[Parameters]----------------------------------------------------------
 
 [CmdletBinding()]
 Param (
-    [string]$NetComponentsMinimumVersion = '10.0.0'
+  [string]$NetComponentsMinimumVersion = '10.0.0'
 )
 
 # .NET components to be find and be uninstalled if below the minimum version
 $dotNetList = @(
   'Microsoft Windows Desktop Runtime',
   'Microsoft .NET Runtime',
-  '- Windows Server Hosting',
   'Microsoft ASP.NET Core',
-  'Microsoft .NET SDK'
+  'Microsoft .NET SDK',
+  'Microsoft .NET Host',
+  'Microsoft .NET Host FX Resolver',
+  'Microsoft .NET Hosting Bundle',
+  'Microsoft ASP.NET Core Module'
 )
 
 #Log File Name - Will save in temp directory (C:\Windows\Temp) or C:\Temp depending on run context
@@ -88,8 +95,8 @@ Write-LogEntry -Value "Processor Architecture: $procArch"
 
 # Check if the script is running with administrative privileges
 if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole] "Administrator")) {
-    Write-LogEntry "This script must be run as Administrator."
-    exit 1
+  Write-LogEntry "This script must be run as Administrator."
+  exit 1
 }
 
 Write-LogEntry -Value "Script will now check for .NET components."
@@ -134,14 +141,13 @@ if ($dotNetEntries) {
   foreach ($entry in $dotNetEntries) {
     $cmd = $entry.UninstallCmd
 
-    if ($cmd -match 'msiexec\.exe.*\s/x\s+\{.+?\}') {
-      # Append silent flags
-      $silentCmd = "$cmd /quiet /norestart"
+    if ($cmd -match '(?i)msiexec(?:\.exe)?\s+.*?(\{[0-9a-f-]{36}\})') {
+        $productCode = $Matches[1]
+        $silentCmd = "msiexec.exe /x $productCode /quiet /norestart"
     } elseif ($cmd -match '\.exe') {
-      # Attempt fallback /quiet for .exe uninstallers
-      $silentCmd = "$cmd /quiet"
+        $silentCmd = "$cmd /quiet /norestart"
     } else {
-      $silentCmd = $cmd  # Use as-is if unknown format
+        $silentCmd = $cmd
     }
 
     Write-LogEntry -Value "Running silent uninstall for: $($entry.Name)"
@@ -154,11 +160,10 @@ if ($dotNetEntries) {
       -PassThru `
       -Wait
 
-    Write-LogEntry -Value "Exit code: $($proc.ExitCode)"
-    Start-Sleep -Seconds 5
-    if ($proc.ExitCode -eq 0) {
-      Write-LogEntry -Value "Successful uninstall detected. Stopping further attempts."
-      break
+    if ($proc.ExitCode -in @(0, 3010, 1641)) {
+        Write-LogEntry -Value "Successfully uninstalled $($entry.Name)."
+    } else {
+        Write-LogEntry -Value "Failed to uninstall $($entry.Name). Exit code: $($proc.ExitCode)"
     }
   }
 } else {
